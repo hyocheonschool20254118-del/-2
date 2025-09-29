@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>오르락 내리락 주식 롤러코스터</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f9fafb;
+    }
+    .card {
+      background: #fff;
+      padding: 20px;
+      margin: 40px auto;
+      border-radius: 12px;
+      max-width: 500px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    button {
+      padding: 10px 20px;
+      margin: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+    }
+    button:hover:not(:disabled) {
+      background: #1e40af;
+      transform: translateY(-2px);
+    }
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    canvas {
+      margin-top: 20px;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="welcomeScreen">
+    <h2>오르락 내리락 주식 롤러코스터에 오신 것을 환영합니다 :D</h2>
+    <button id="startBtn">시작</button>
+  </div>
+
+  <div class="card" id="buyScreen" style="display:none;">
+    <h2>주식을 구매하세요.</h2>
+    <button id="buyBtn">구매</button>
+  </div>
+
+  <div class="card" id="betScreen" style="display:none;">
+    <h2>배팅 값을 지정하시오 (100 ~ 500)</h2>
+    <input type="number" id="betInput" min="100" max="500">
+    <button id="betConfirm">확인</button>
+  </div>
+
+  <div class="card" id="failScreen" style="display:none;">
+    <h2 id="failMsg"></h2>
+    <button id="exitBtn">나가기</button>
+  </div>
+
+  <div class="card" id="stockScreen" style="display:none;">
+    <h2>현재 주식 값: <span id="currentValue">0</span></h2>
+    <canvas id="chart" width="400" height="200"></canvas><br>
+    <button id="sellBtn">판매</button>
+  </div>
+
+  <div class="card" id="confirmSellScreen" style="display:none;">
+    <h2 id="confirmMsg"></h2>
+    <button id="confirmSell">판매</button>
+    <button id="cancelSell">취소</button>
+  </div>
+
+  <div class="card" id="soldScreen" style="display:none;">
+    <h2>판매가 완료되었습니다!</h2>
+    <button id="soldOk">확인</button>
+  </div>
+
+  <script>
+    const startBtn = document.getElementById("startBtn");
+    const buyBtn = document.getElementById("buyBtn");
+    const betConfirm = document.getElementById("betConfirm");
+    const exitBtn = document.getElementById("exitBtn");
+    const sellBtn = document.getElementById("sellBtn");
+    const confirmSell = document.getElementById("confirmSell");
+    const cancelSell = document.getElementById("cancelSell");
+    const soldOk = document.getElementById("soldOk");
+
+    const welcomeScreen = document.getElementById("welcomeScreen");
+    const buyScreen = document.getElementById("buyScreen");
+    const betScreen = document.getElementById("betScreen");
+    const failScreen = document.getElementById("failScreen");
+    const stockScreen = document.getElementById("stockScreen");
+    const confirmSellScreen = document.getElementById("confirmSellScreen");
+    const soldScreen = document.getElementById("soldScreen");
+
+    const currentValueSpan = document.getElementById("currentValue");
+    const failMsg = document.getElementById("failMsg");
+    const confirmMsg = document.getElementById("confirmMsg");
+    const betInput = document.getElementById("betInput");
+
+    let stockValues = [];
+    let running = false;
+    let startTime = null;
+
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    function show(screen) {
+      [welcomeScreen,buyScreen,betScreen,failScreen,stockScreen,confirmSellScreen,soldScreen]
+      .forEach(div => div.style.display = "none");
+      screen.style.display = "block";
+    }
+
+    function drawChart() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height - stockValues[0]/700 * canvas.height);
+      for (let i = 1; i < stockValues.length; i++) {
+        ctx.lineTo(i*(canvas.width/stockValues.length), canvas.height - stockValues[i]/700*canvas.height);
+      }
+      ctx.strokeStyle = "#2563eb";
+      ctx.stroke();
+    }
+
+    function generateValue() {
+      if (!running) return;
+      let now = Date.now();
+      let elapsed = (now - startTime) / 1000;
+      let val = 0;
+
+      if (elapsed < 60) {
+        val = Math.floor(Math.random()*100); // 0~99
+      } else {
+        if (Math.random() < 0.45) {
+          val = 100 + Math.floor(Math.random()*601); // 100~700
+        } else {
+          val = Math.floor(Math.random()*100); // 0~99
+        }
+      }
+
+      stockValues.push(val);
+      if (stockValues.length > 50) stockValues.shift();
+
+      currentValueSpan.textContent = val;
+      drawChart();
+
+      // 주기 결정
+      if (val >= 100) {
+        setTimeout(generateValue, 50); // 0.05초
+      } else {
+        setTimeout(generateValue, 1500); // 1.5초
+      }
+    }
+
+    startBtn.onclick = () => {
+      show(buyScreen);
+    };
+
+    buyBtn.onclick = () => {
+      show(betScreen);
+    };
+
+    betConfirm.onclick = () => {
+      const bet = parseInt(betInput.value);
+      if (isNaN(bet) || bet < 100 || bet > 500) {
+        alert("100~500 사이 값을 입력하세요.");
+        return;
+      }
+      if (Math.random() < 0.3) {
+        failMsg.textContent = `꽝입니다! 아쉽습니다.. 배팅한 금액의 70% (${Math.floor(bet*0.7)}) 를 돌려받습니다.`;
+        show(failScreen);
+      } else {
+        show(stockScreen);
+        stockValues = [0];
+        running = true;
+        startTime = Date.now();
+        generateValue();
+      }
+    };
+
+    exitBtn.onclick = () => {
+      show(welcomeScreen);
+      startBtn.disabled = true;
+      startBtn.textContent = "🔒 시작";
+    };
+
+    sellBtn.onclick = () => {
+      running = false;
+      confirmMsg.textContent = `${currentValueSpan.textContent}에서 중단하고 판매할까요?`;
+      show(confirmSellScreen);
+    };
+
+    confirmSell.onclick = () => {
+      show(soldScreen);
+    };
+
+    cancelSell.onclick = () => {
+      running = true;
+      generateValue();
+      show(stockScreen);
+    };
+
+    soldOk.onclick = () => {
+      show(welcomeScreen);
+      startBtn.disabled = true;
+      startBtn.textContent = "🔒 시작";
+    };
+  </script>
+</body>
+</html>
